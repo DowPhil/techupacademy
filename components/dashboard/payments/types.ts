@@ -35,3 +35,42 @@ export type CouponRow = {
   isActive: boolean
   createdAt: string
 }
+
+export type PaymentRow = {
+  id: string
+  studentName: string
+  studentEmail: string
+  cohortName: string | null
+  kind: string
+  /** paystack | bank_transfer | cash | other */
+  method: string
+  amountKobo: number
+  status: string
+  reference: string
+  note: string | null
+  recordedBy: string | null
+  reversedBy: string | null
+  reversedAt: string | null
+  createdAt: string
+}
+
+export type PaymentStudentOption = {
+  id: string
+  name: string
+  email: string
+  track: string | null
+  accessTier: string
+  enrollments: Array<{
+    cohortId: string
+    track: string
+    status: string
+    paymentType: string
+    totalDueKobo: number
+    amountPaidKobo: number
+  }>
+  scholarships: Array<{
+    cohortId: string
+    track: string
+    amountDueKobo: number
+  }>
+}

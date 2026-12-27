@@ -28,9 +28,10 @@ export async function GET() {
     }),
     db.scholarshipApplication.findMany({
       where: {
-        email: user.email,
         status: { in: ["awarded", "paid"] },
+        OR: [{ userId: user.id }, { email: user.email }],
       },
+      orderBy: { createdAt: "asc" },
     }),
   ])
 

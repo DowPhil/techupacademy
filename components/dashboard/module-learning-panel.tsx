@@ -10,6 +10,7 @@ import {
   type QuizQuestion,
 } from "@/components/dashboard/module-quiz-modal"
 import { MaterialCard } from "@/components/dashboard/courses/material-card"
+import { ProtectedVideo } from "@/components/dashboard/protected-video"
 import { LearningPanelSkeleton } from "@/components/dashboard/page-skeletons"
 import {
   CohortCheckoutModal,
@@ -18,7 +19,7 @@ import { PaymentReturnVerifier } from "@/components/dashboard/payment-return-ver
 import { useCohortCheckout } from "@/components/dashboard/use-cohort-checkout"
 import { useStudentLearn } from "@/components/dashboard/use-student-learn"
 import { Button } from "@/components/ui/button"
-import { type MaterialItem } from "@/lib/materials"
+import { getMaterialKind, type MaterialItem } from "@/lib/materials"
 import { cn } from "@/lib/utils"
 
 type ModulePayload = {
@@ -241,11 +242,8 @@ export function ModuleLearningPanel({
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(22rem,0.85fr)] xl:gap-6">
         <section className="overflow-hidden rounded-xl border border-black/5 bg-[#0b1220] shadow-[0_24px_60px_-40px_rgba(0,32,111,0.55)]">
           {moduleData.videoUrl ? (
-            <video
-              key={moduleData.videoUrl}
+            <ProtectedVideo
               src={moduleData.videoUrl}
-              controls
-              className="aspect-video w-full bg-black"
               onEnded={() => {
                 if (!videoCompleted) void completeVideo()
               }}
@@ -310,7 +308,16 @@ export function ModuleLearningPanel({
               <ul className="mt-3 space-y-2.5">
                 {materials.map((item, index) => (
                   <li key={`${item.url}-${index}`}>
-                    <MaterialCard item={item} />
+                    {getMaterialKind(item) === "video" ? (
+                      <div className="overflow-hidden rounded-xl border border-black/8 bg-white">
+                        <ProtectedVideo src={item.url} />
+                        <p className="truncate px-3 py-2.5 text-sm font-semibold text-[#001752]">
+                          {item.name?.trim() || "Video"}
+                        </p>
+                      </div>
+                    ) : (
+                      <MaterialCard item={item} />
+                    )}
                   </li>
                 ))}
               </ul>

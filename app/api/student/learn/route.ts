@@ -125,8 +125,12 @@ export async function GET() {
           user.accessTier !== "paid" &&
           !unlocked.has(moduleRow.id);
 
+        // Never send video links in the course list: the module endpoint
+        // returns the link only after checking access.
+        const { videoUrl, ...rest } = moduleRow;
         return {
-          ...moduleRow,
+          ...rest,
+          hasVideo: Boolean(videoUrl),
           unlocked: !isPaidLocked,
           lockedReason: isPaidLocked
             ? "paid"

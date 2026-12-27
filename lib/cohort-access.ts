@@ -11,6 +11,42 @@ export async function setUserAccessTier(
   })
 }
 
+/** True when an enrollment has a real total due and it has all been paid. */
+export function isEnrollmentFullyPaid(enrollment: {
+  amountPaidKobo: number
+  totalDueKobo: number
+}) {
+  return (
+    enrollment.totalDueKobo > 0 &&
+    enrollment.amountPaidKobo >= enrollment.totalDueKobo
+  )
+}
+
+/**
+ * Sets the user back to "free" only if they have no other active enrollment
+ * they have paid towards. Returns true when the user was downgraded.
+ */
+export async function downgradeIfNoPaidEnrollment(userId: string) {
+  const paidEnrollment = await db.cohortEnrollment.findFirst({
+    where: { userId, status: "active", amountPaidKobo: { gt: 0 } },
+    select: { id: true },
+  })
+  if (paidEnrollment) return false
+  await setUserAccessTier(userId, "free")
+  return true
+}
+
+/**
+ * Once an enrollment is fully paid, any leftover pending/overdue installments
+ * are moot. Waive them so the overdue job never revokes a paid-up student.
+ */
+export async function waiveOpenInstallments(enrollmentId: string) {
+  return db.installmentSchedule.updateMany({
+    where: { enrollmentId, status: { in: ["pending", "overdue"] } },
+    data: { status: "waived" },
+  })
+}
+
 export async function revokeEnrollmentAccess(options: {
   enrollmentId: string
   reason: string
@@ -33,7 +69,7 @@ export async function revokeEnrollmentAccess(options: {
     where: { enrollmentId: enrollment.id, status: "pending" },
     data: { status: "waived" },
   })
-  await setUserAccessTier(enrollment.userId, "free")
+  await downgradeIfNoPaidEnrollment(enrollment.userId)
 
   if (options.notify) {
     await notifyUser({
@@ -115,6 +151,15 @@ export async function markPaymentSuccess(reference: string) {
           paymentId: payment.id,
         },
       })
+    }
+    if (
+      enrollment &&
+      isEnrollmentFullyPaid({
+        amountPaidKobo,
+        totalDueKobo: enrollment.totalDueKobo,
+      })
+    ) {
+      await waiveOpenInstallments(enrollment.id)
     }
     if (
       enrollment?.scholarshipApplicationId &&

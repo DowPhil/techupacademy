@@ -283,14 +283,22 @@ model Payment {
   cohortId          String?  @db.ObjectId
   enrollmentId      String?  @db.ObjectId
   installmentId     String?  @db.ObjectId
-  /// module | cohort_full | cohort_installment | scholarship_remnant
+  /// module | cohort_full | cohort_installment | scholarship_remnant | manual
   kind              String   @default("module")
   amount            Int
   currency          String   @default("NGN")
+  /// Paystack reference, or a generated `manual_…` id for offline payments
   paystackReference String   @unique
-  /// pending | success | failed
+  /// pending | success | failed | reversed
   status            String   @default("pending")
   couponCode        String?
+  /// null/paystack = Paystack; bank_transfer | cash | other = recorded by an admin
+  method            String?
+  /// Admin note for offline payments (e.g. bank transfer reference)
+  note              String?
+  recordedById      String?  @db.ObjectId
+  reversedAt        DateTime?
+  reversedById      String?  @db.ObjectId
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 

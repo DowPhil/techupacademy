@@ -6,6 +6,7 @@ import toast from "react-hot-toast"
 import { CohortsPanel } from "@/components/dashboard/payments/cohorts-panel"
 import { CouponsPanel } from "@/components/dashboard/payments/coupons-panel"
 import { PaymentsStatCards } from "@/components/dashboard/payments/payments-stat-cards"
+import { StudentPaymentsPanel } from "@/components/dashboard/payments/student-payments-panel"
 import type {
   CohortRow,
   CouponRow,
@@ -77,11 +78,16 @@ export default function PaymentsPage() {
           Payments
         </h1>
         <p className="mt-1.5 max-w-2xl text-[14.5px] leading-relaxed text-muted-foreground">
-          Configure cohort pricing, scholarship discounts, installment plans,
-          and reusable coupon codes.
+          Record offline payments, configure cohort pricing, scholarship
+          discounts, installment plans, and reusable coupon codes.
         </p>
       </div>
 
+      <StudentPaymentsPanel
+        cohorts={cohorts}
+        tracks={tracks}
+        onChanged={() => void load(true)}
+      />
       <CohortsPanel
         cohorts={cohorts}
         tracks={tracks}

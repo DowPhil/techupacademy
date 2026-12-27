@@ -159,3 +159,49 @@ export async function sendScholarshipRevokedEmail(options: {
     return { ok: false as const, error: resendErrorMessage(error) }
   }
 }
+
+export async function sendManualPaymentReceiptEmail(options: {
+  to: string
+  fullName: string
+  cohortName: string
+  amountKobo: number
+  balanceKobo: number
+  methodLabel: string
+}) {
+  const config = getResendConfig()
+  if (!config.ok) return { ok: false as const, error: config.error }
+
+  const html = emailShell({
+    title: "Payment received — TechUp Academy",
+    eyebrow: "Payment receipt",
+    heading: `Hi ${options.fullName.split(" ")[0]},`,
+    subheading: `We've received your payment for ${options.cohortName}.`,
+    body: `
+      <p style="margin:0 0 12px;font-size:15px;line-height:1.6;color:#5B6475;">
+        Amount received: <strong>${escapeHtml(formatNgnFromKobo(options.amountKobo))}</strong>
+        (${escapeHtml(options.methodLabel)}).
+      </p>
+      <p style="margin:0 0 12px;font-size:15px;line-height:1.6;color:#5B6475;">
+        ${
+          options.balanceKobo > 0
+            ? `Outstanding balance: <strong>${escapeHtml(formatNgnFromKobo(options.balanceKobo))}</strong>.`
+            : "You're fully paid. There's nothing more to pay for this cohort."
+        }
+        Your paid access is active.
+      </p>
+      ${emailPrimaryButton(`${appOrigin()}/dashboard/learn`, "Start learning")}
+    `,
+  })
+
+  try {
+    await config.resend.emails.send({
+      from: config.from,
+      to: options.to,
+      subject: `Payment received — ${options.cohortName}`,
+      html,
+    })
+    return { ok: true as const }
+  } catch (error) {
+    return { ok: false as const, error: resendErrorMessage(error) }
+  }
+}

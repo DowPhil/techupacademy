@@ -89,8 +89,7 @@ const emptyForm: FormState = {
 const APPLY_STEPS: StepProgressItem[] = [
   { id: 1, label: "About", icon: "user" },
   { id: 2, label: "Background", icon: "notebook" },
-  { id: 3, label: "Readiness", icon: "laptop" },
-  { id: 4, label: "Consent", icon: "verified-check" },
+  { id: 3, label: "Consent", icon: "verified-check" },
 ]
 
 const inputClass =
@@ -115,13 +114,7 @@ function copyForStep(step: number) {
   if (step === 2) {
     return {
       title: "Your background",
-      description: "Pick a cohort and how you found TechUp.",
-    }
-  }
-  if (step === 3) {
-    return {
-      title: "Learning readiness",
-      description: "A quick check that you’re set up to succeed.",
+      description: "Pick a cohort and tell us how you’re set up to learn.",
     }
   }
   return {
@@ -253,8 +246,6 @@ export function ScholarshipApplyModal({
       if (!form.education) return "Select your education level."
       if (!form.referralSource) return "Tell us how you heard about us."
       if (!form.track) return "Select a track."
-    }
-    if (current === 3) {
       if (!form.laptop) return "Indicate laptop access."
       if (!form.internet) return "Indicate internet access."
       if (!form.dailyHours) return "Select daily study hours."
@@ -263,7 +254,7 @@ export function ScholarshipApplyModal({
         return "Tell us a bit more about your career goals."
       }
     }
-    if (current === 4) {
+    if (current === 3) {
       if (!form.consentAccepted) {
         return "Accept the scholarship consent to continue."
       }
@@ -287,7 +278,7 @@ export function ScholarshipApplyModal({
   }
 
   async function submit() {
-    const error = validateStep(4)
+    const error = validateStep(3)
     if (error) {
       toast.error(error)
       return
@@ -615,12 +606,7 @@ export function ScholarshipApplyModal({
                         />
                       </Field>
                     </FormItem>
-                  </FieldGroup>
-                ) : null}
-
-                {step === 3 ? (
-                  <FieldGroup>
-                    <FormItem index={0} className="grid gap-5 sm:grid-cols-2">
+                    <FormItem index={4} className="grid gap-5 sm:grid-cols-2">
                       <Field>
                         <FieldLabel>Laptop access</FieldLabel>
                         <Select
@@ -642,7 +628,7 @@ export function ScholarshipApplyModal({
                         />
                       </Field>
                     </FormItem>
-                    <FormItem index={1} className="grid gap-5 sm:grid-cols-2">
+                    <FormItem index={5} className="grid gap-5 sm:grid-cols-2">
                       <Field>
                         <FieldLabel>Daily study hours</FieldLabel>
                         <Select
@@ -664,7 +650,7 @@ export function ScholarshipApplyModal({
                         />
                       </Field>
                     </FormItem>
-                    <FormItem index={2}>
+                    <FormItem index={6}>
                       <Field>
                         <FieldLabel htmlFor="sch-goals">
                           Career goals
@@ -687,7 +673,7 @@ export function ScholarshipApplyModal({
                   </FieldGroup>
                 ) : null}
 
-                {step === 4 ? (
+                {step === 3 ? (
                   <FieldGroup>
                     <FormItem index={0}>
                       <div className="rounded-xl border border-black/8 bg-white p-4">

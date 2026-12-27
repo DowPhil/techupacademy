@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server"
 import {
+  downgradeIfNoPaidEnrollment,
+  isEnrollmentFullyPaid,
   revokeEnrollmentAccess,
-  setUserAccessTier,
+  waiveOpenInstallments,
 } from "@/lib/cohort-access"
 import { db } from "@/lib/db"
 import {
@@ -40,6 +42,8 @@ export async function POST(request: Request) {
     markedOverdue: 0,
     enrollmentsRevoked: 0,
     scholarshipsExpired: 0,
+    staleInstallmentsWaived: 0,
+    downgradesSkipped: 0,
   }
 
   const pendingInstallments = await db.installmentSchedule.findMany({
@@ -57,6 +61,13 @@ export async function POST(request: Request) {
   for (const part of pendingInstallments) {
     const enrollment = part.enrollment
     if (!enrollment || enrollment.status !== "active") continue
+    // Paid in full (e.g. switched from installments to a one-off payment):
+    // leftover installments are stale and must never revoke access.
+    if (isEnrollmentFullyPaid(enrollment)) {
+      const waived = await waiveOpenInstallments(enrollment.id)
+      summary.staleInstallmentsWaived += waived.count
+      continue
+    }
     const cohort = enrollment.cohort
     const daysUntilDue = daysBetweenUtc(now, part.dueAt)
     const daysOverdue = daysBetweenUtc(part.dueAt, now)
@@ -142,7 +153,9 @@ export async function POST(request: Request) {
       })
       summary.enrollmentsRevoked += 1
     } else if (scholarship.userId) {
-      await setUserAccessTier(scholarship.userId, "free")
+      // Only downgrade if they have not paid for a cohort some other way.
+      const downgraded = await downgradeIfNoPaidEnrollment(scholarship.userId)
+      if (!downgraded) summary.downgradesSkipped += 1
     }
 
     await sendScholarshipRevokedEmail({
