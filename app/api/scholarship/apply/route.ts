@@ -131,11 +131,37 @@ export async function POST(request: Request) {
     )
   }
 
+  const user = await db.user.findUnique({
+    where: { email },
+    select: { id: true },
+  })
+
+  if (user) {
+    const paidEnrollment = await db.cohortEnrollment.findFirst({
+      where: {
+        userId: user.id,
+        cohortId,
+        status: "active",
+        amountPaidKobo: { gt: 0 },
+      },
+      select: { id: true },
+    })
+    if (paidEnrollment) {
+      return NextResponse.json(
+        {
+          error:
+            "You have already paid for this cohort, so you don't need a scholarship.",
+        },
+        { status: 409 },
+      )
+    }
+  }
+
   const existingApp = await db.scholarshipApplication.findFirst({
     where: {
       cohortId,
-      email,
       status: { in: ["awarded", "paid"] },
+      OR: [{ email }, ...(user ? [{ userId: user.id }] : [])],
     },
   })
   if (existingApp) {
@@ -155,11 +181,6 @@ export async function POST(request: Request) {
   payDeadline.setUTCDate(
     payDeadline.getUTCDate() + Math.max(1, cohort.scholarshipDeadlineDays),
   )
-
-  const user = await db.user.findUnique({
-    where: { email },
-    select: { id: true },
-  })
 
   const application = await db.scholarshipApplication.create({
     data: {

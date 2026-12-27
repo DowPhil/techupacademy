@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server"
 import { isNextResponse, requireAdmin } from "@/lib/api-auth"
-import { revokeEnrollmentAccess } from "@/lib/cohort-access"
+import {
+  downgradeIfNoPaidEnrollment,
+  revokeEnrollmentAccess,
+} from "@/lib/cohort-access"
 import { db } from "@/lib/db"
 import { sendScholarshipRevokedEmail } from "@/lib/payment-emails"
 
@@ -57,10 +60,7 @@ export async function POST(_request: Request, context: RouteContext) {
       notify: true,
     })
   } else if (scholarship.userId) {
-    await db.user.update({
-      where: { id: scholarship.userId },
-      data: { accessTier: "free" },
-    })
+    await downgradeIfNoPaidEnrollment(scholarship.userId)
   }
 
   await sendScholarshipRevokedEmail({

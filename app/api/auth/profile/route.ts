@@ -176,6 +176,16 @@ export async function PATCH(request: Request) {
         },
       })
       .catch(() => undefined);
+
+    // Keep scholarships attached to the account after an email change.
+    await db.scholarshipApplication
+      .updateMany({
+        where: {
+          OR: [{ userId: auth.userId }, { email: current.email, userId: null }],
+        },
+        data: { email, userId: auth.userId },
+      })
+      .catch(() => undefined);
   }
 
   return NextResponse.json({ ok: true, user });

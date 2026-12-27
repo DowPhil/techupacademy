@@ -6,6 +6,11 @@ import {
   isCouponValid,
   quoteCheckout,
 } from "@/lib/cohort-pricing"
+import {
+  grantPaidAccess,
+  isEnrollmentFullyPaid,
+  waiveOpenInstallments,
+} from "@/lib/cohort-access"
 import { db } from "@/lib/db"
 import { appOrigin, initializePaystack } from "@/lib/paystack"
 
@@ -49,13 +54,16 @@ export async function POST(request: Request) {
     )
   }
 
+  // Match by account first (survives email changes), then by email.
+  // Include "paid" so a re-checkout never drops a paid scholarship back to
+  // full price.
   const scholarship = await db.scholarshipApplication.findFirst({
     where: {
       cohortId,
-      email: user.email,
-      status: "awarded",
+      status: { in: ["awarded", "paid"] },
+      OR: [{ userId: user.id }, { email: user.email }],
     },
-    orderBy: { createdAt: "desc" },
+    orderBy: [{ status: "desc" }, { createdAt: "desc" }],
   })
 
   const track = String(
@@ -128,12 +136,39 @@ export async function POST(request: Request) {
     include: { installments: true },
   })
 
-  if (
+  const paidInFull =
     existingEnrollment &&
-    existingEnrollment.status === "active" &&
-    existingEnrollment.amountPaidKobo >= existingEnrollment.totalDueKobo &&
-    existingEnrollment.totalDueKobo > 0
-  ) {
+    existingEnrollment.amountPaidKobo > 0 &&
+    (isEnrollmentFullyPaid(existingEnrollment) ||
+      (scholarship &&
+        existingEnrollment.amountPaidKobo >= quote.totalDueKobo))
+
+  if (existingEnrollment && paidInFull) {
+    // Self-heal: a paid-up enrollment that was wrongly revoked (or reset to a
+    // higher price) gets its access back instead of a second charge.
+    const coveredByScholarship =
+      scholarship && !isEnrollmentFullyPaid(existingEnrollment)
+    await db.cohortEnrollment.update({
+      where: { id: existingEnrollment.id },
+      data: {
+        status: "active",
+        ...(coveredByScholarship
+          ? {
+              paymentType: "scholarship",
+              scholarshipApplicationId: scholarship.id,
+              totalDueKobo: quote.totalDueKobo,
+            }
+          : {}),
+      },
+    })
+    await waiveOpenInstallments(existingEnrollment.id)
+    if (coveredByScholarship && scholarship.status !== "paid") {
+      await db.scholarshipApplication.update({
+        where: { id: scholarship.id },
+        data: { status: "paid" },
+      })
+    }
+    await grantPaidAccess(user.id)
     return NextResponse.json({
       ok: true,
       alreadyPaid: true,
